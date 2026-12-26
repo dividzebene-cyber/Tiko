@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Tiko — ቀለል ያለ 3D ጉዞ</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; overflow: hidden; background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
+
+    /* የመክፈቻ ስክሪን (Splash) */
+    #splash {
+      position: fixed; inset: 0; z-index: 50;
+      background: linear-gradient(160deg, #0284c7 0%, #0f172a 65%, #1e293b 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 14px;
+    }
+    .logo {
+      width: 88px; height: 88px; border-radius: 24px;
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 46px; font-weight: 900; color: #0f172a;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+    }
+    #splash h1 { margin: 0; font-size: 42px; letter-spacing: 1px; }
+    #splash p { margin: 0; color: #e2e8f0; max-width: 300px; line-height: 1.5; font-size: 14px; }
+    .splash-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+    .btn-primary {
+      background: #22c55e; color: #052e16; border: none; border-radius: 12px;
+      padding: 12px 28px; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    .btn-sec {
+      background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 12px; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+
+    /* HUD */
+    #hud {
+      display: none; position: fixed; top: 8px; left: 8px; z-index: 10;
+      background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
+      padding: 8px 11px; border-radius: 12px; font-size: 12px; line-height: 1.45; max-width: 330px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    #mpBar { margin-top: 5px; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    #mpBar input {
+      width: 82px; padding: 4px 6px; border-radius: 6px;
+      border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 11px;
+    }
+    #msg {
+      margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.2);
+      color: #fde68a; font-weight: 700;
+    }
+
+    /* መቆጣጠሪያዎች */
+    #controls {
+      display: none; position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 10;
+      justify-content: space-between; align-items: flex-end; gap: 8px; flex-wrap: wrap;
+    }
+    .pad { display: flex; gap: 6px; flex-wrap: wrap; max-width: 58%; }
+    button {
+      background: rgba(30,41,59,0.92); color: #fff; border: 1px solid #475569;
+      border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700;
+    }
+    button:active { background: #3b82f6; }
+    .warn { background: #7c2d12; border-color: #ea580c; }
+    .good { background: #14532d; border-color: #22c55e; }
+
+    /* ሞዳሎች */
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.86);
+      align-items: center; justify-content: center; flex-direction: column;
+      gap: 10px; text-align: center; padding: 20px; z-index: 30;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- የመክፈቻ ስክሪን -->
+  <div id="splash">
+    <div class="logo">T</div>
+    <h1>Tiko</h1>
+    <p>ወደ Tiko እንኳን ደህና መጡ — ይንዱ፣ ይዋኙ፣ ከጓደኞች ጋር በ3D ዓለም ይጓዙ።</p>
+    <div class="splash-btns">
+      <button class="btn-primary" id="startBtn">ጀምር</button>
+      <button class="btn-sec" id="splashGfxBtn">ግራፊክስ: ከፍተኛ (8GB)</button>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div><b>Tiko</b> | <span id="mode">እግረኛ</span> | <span id="gfx">ከፍተኛ (8GB)</span></div>
+    <div>ሕይወት: <span id="hp">100</span> | ጥይት: <span id="ammo">12</span> | ገንዘብ: <span id="money">300</span> ብር</div>
+    <div>ስም: <span id="rep">10</span> | ፖሊስ: <span id="police">የለም</span> | ሰዓት: <span id="tod">ቀን</span></div>
+    <div id="mpBar">
+      <span>ክፍል:</span>
+      <input id="roomInput" value="TIKO1" maxlength="10" />
+      <button id="joinRoom">ተቀላቀል</button>
+      <span id="peerCount">ጓደኞች: 0</span>
+    </div>
+    <div id="msg">ከተማ ውስጥ ነዎት። መኪና ይውሰዱ፣ ይዋኙ ወይም ወደ ጦር ካምፕ ይሂዱ!</div>
+  </div>
+
+  <!-- መቆጣጠሪያዎች -->
+  <div id="controls">
+    <div class="pad">
+      <button id="fwd">ወደ ፊት</button>
+      <button id="back">ወደ ኋላ</button>
+      <button id="left">ግራ</button>
+      <button id="right">ቀኝ</button>
+    </div>
+    <div class="pad" style="justify-content: flex-end;">
+      <button id="enterBtn">ግባ/ውጣ</button>
+      <button id="punchBtn" class="warn">ደባደብ</button>
+      <button id="shootBtn" class="warn">ሽጉጥ</button>
+      <button id="lootBtn">ጥይት/ገንዘብ</button>
+      <button id="goodBtn" class="good">ሰው እርዳ</button>
+      <button id="shopBtn">ሱቅ</button>
+      <button id="timeBtn">ቀን/ማታ</button>
+      <button id="rainBtn">ዝናብ</button>
+      <button id="gfxBtn">ግራፊክስ</button>
+    </div>
+  </div>
+
+  <!-- ሱቅ -->
+  <div id="shopModal" class="modal">
+    <h3>የTiko ሱቅ</h3>
+    <p>ያለዎት ገንዘብ: <span id="shopMoney">300</span> ብር</p>
+    <button id="buyAmmo">ጥይት (+15) — 100 ብር</button>
+    <button id="buyHeal">ሕክምና (+50 HP) — 120 ብር</button>
+    <button id="buyGift">ለድሆች ስጦታ (+15 ስም) — 80 ብር</button>
+    <button id="closeShop">ዝጋ</button>
+  </div>
+
+  <!-- ጌም ኦቨር -->
+  <div id="gameover" class="modal">
+    <h2>ጌም ኦቨር</h2>
+    <p>በግጭት ምክንያት ራስዎን ስተዋል። ሐኪም ቤት ውስጥ እንደገና ይነሣሉ።</p>
+    <button class="btn-primary" id="revive">በሐኪም ቤት ተነሥ</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.FogExp2(0x87ceeb, 0.0075);
+
+    const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 320);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+    sun.position.set(40, 60, 30);
+    sun.castShadow = true;
+    scene.add(sun, new THREE.AmbientLight(0xffffff, 0.55));
+
+    // መሬት፣ አስፋልት፣ ባሕርና ጦር ካምፕ
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 140), new THREE.MeshLambertMaterial({ color: 0x3b4248 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, 0, 20);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 130), new THREE.MeshLambertMaterial({ color: 0x1e2226 }));
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.03, 20);
+    scene.add(road);
+
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(240, 60), new THREE.MeshLambertMaterial({ color: 0x0277bd, transparent: true, opacity: 0.9 }));
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(0, 0.02, -75);
+    scene.add(sea);
+
+    const campGround = new THREE.Mesh(new THREE.PlaneGeometry(120, 60), new THREE.MeshLambertMaterial({ color: 0x556b2f }));
+    campGround.rotation.x = -Math.PI / 2;
+    campGround.position.set(0, 0.04, -135);
+    scene.add(campGround);
+
+    const addBox = (w, h, d, x, z, color) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+      m.position.set(x, h / 2, z);
+      m.castShadow = true; m.receiveShadow = true;
+      scene.add(m);
+    };
+    addBox(14, 10, 12, -24, 24, 0xf8fafc); // ሐኪም ቤት
+    addBox(12, 8, 12, 24, 24, 0x1e3a8a);   // ፖሊስ ጣቢያ
+    addBox(10, 6, 9, -24, -10, 0x795548);  // ቡና ቤት / ሱቅ
+    addBox(16, 8, 10, 0, -130, 0x334155);  // የጦር ካምፕ
+
+    // ዝናብ
+    const rainCount = 800;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 160;
+      rainPos[i * 3 + 1] = Math.random() * 45;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 200;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xb3e5fc, size: 0.35, transparent: true, opacity: 0.7 }));
+    rain.visible = false;
+    scene.add(rain);
+
+    // ተጫዋች
+    const playerId = 'p_' + Math.random().toString(36).slice(2, 7);
+    const player = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.9), new THREE.MeshLambertMaterial({ color: 0x22c55e }));
+    player.position.set(0, 1.0, 10);
+    player.castShadow = true;
+    scene.add(player);
+
+    // ጓደኞች (BroadcastChannel ለአንድ መሣሪያ ሙከራ)
+    const peers = new Map();
+    const getPeerMesh = (id) => {
+      if (!peers.has(id)) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.9), new THREE.MeshLambertMaterial({ color: 0xf43f5e }));
+        scene.add(m);
+        peers.set(id, { mesh: m, lastSeen: Date.now() });
+      }
+      return peers.get(id);
+    };
+
+    let channel = null;
+    const connectRoom = (roomCode) => {
+      if (channel) channel.close();
+      channel = new BroadcastChannel('tiko_room_' + roomCode);
+      channel.onmessage = (ev) => {
+        const d = ev.data;
+        if (!d || d.id === playerId) return;
+        const p = getPeerMesh(d.id);
+        p.mesh.position.set(d.x, d.y, d.z);
+        p.mesh.rotation.y = d.rot;
+        p.lastSeen = Date.now();
+      };
+      setMsg(`ክፍል "${roomCode}" ተቀላቅለዋል።`);
+    };
+
+    // ተሽከርካሪዎች
+    const makeVehicle = (type, color, x, y, z, w, h, d, moving = false) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+      m.position.set(x, y, z); m.castShadow = true; scene.add(m);
+      return { type, mesh: m, speed: type === 'ሄሊኮፕተር' ? 0.75 : (type === 'ጀልባ' ? 0.5 : 0.48), moving, dir: 1, driver: moving };
+    };
+    const vehicles = [
+      makeVehicle('መኪና (የከተማ)', 0xf59e0b, 3.5, 0.8, 0, 2.2, 1.5, 4.0, true),
+      makeVehicle('መኪና', 0x06b6d4, -10, 0.8, 12, 2.2, 1.5, 4.0, false),
+      makeVehicle('ጀልባ', 0xe2e8f0, 0, 0.6, -50, 2.8, 1.1, 5.2, false),
+      makeVehicle('ሄሊኮፕተር', 0x4caf50, 18, 1.2, -12, 3.0, 2.0, 5.0, false)
+    ];
+
+    // ሰዎች / ጠላቶች
+    const npcs = [];
+    const spawnNpc = (x, z, host = false) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.9, 0.8), new THREE.MeshLambertMaterial({ color: host ? 0xef4444 : 0xeab308 }));
+      m.position.set(x, 0.95, z); m.castShadow = true; scene.add(m);
+      npcs.push({ mesh: m, hp: 60, hostile: host, alive: true });
+    };
+    spawnNpc(6, 12, false); spawnNpc(-6, -5, true); spawnNpc(0, -120, true);
+
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    spark.visible = false; scene.add(spark);
+
+    const state = { hp: 100, ammo: 12, money: 300, rep: 10, police: 0, inVehicle: null, isNight: false, isRaining: false, gfxIdx: 0 };
+    const gfxModes = [
+      { label: 'ከፍተኛ (8GB)', dpr: Math.min(devicePixelRatio, 1.5), shadows: true },
+      { label: 'መካከለኛ (4-6GB)', dpr: 1.0, shadows: true },
+      { label: 'ዝቅተኛ (2-3GB)', dpr: 0.75, shadows: false }
+    ];
+    const setMsg = t => document.getElementById('msg').textContent = t;
+    const isSwimming = () => !state.inVehicle && player.position.z < -46 && player.position.z > -104;
+
+    const applyGfx = () => {
+      const m = gfxModes[state.gfxIdx];
+      renderer.setPixelRatio(m.dpr);
+      renderer.shadowMap.enabled = m.shadows;
+      sun.castShadow = m.shadows;
+      document.getElementById('gfx').textContent = m.label;
+      document.getElementById('splashGfxBtn').textContent = 'ግራፊክስ: ' + m.label;
+    };
+
+    const updateHud = () => {
+      document.getElementById('mode').textContent = state.inVehicle ? state.inVehicle.type : (isSwimming() ? 'በመዋኘት ላይ' : 'እግረኛ');
+      document.getElementById('hp').textContent = state.hp;
+      document.getElementById('ammo').textContent = state.ammo;
+      document.getElementById('money').textContent = state.money;
+      document.getElementById('rep').textContent = state.rep;
+      document.getElementById('police').textContent = state.police === 0 ? 'የለም' : `ደረጃ ${state.police}`;
+      document.getElementById('tod').textContent = state.isNight ? 'ማታ' : 'ቀን';
+      document.getElementById('shopMoney').textContent = state.money;
+    };
+
+    // መጀመር
+    document.getElementById('startBtn').onclick = () => {
+      document.getElementById('splash').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      document.getElementById('controls').style.display = 'flex';
+      connectRoom('TIKO1');
+      updateHud();
+    };
+    document.getElementById('splashGfxBtn').onclick = () => { state.gfxIdx = (state.gfxIdx + 1) % gfxModes.length; applyGfx(); };
+    document.getElementById('joinRoom').onclick = () => {
+      const code = (document.getElementById('roomInput').value || 'TIKO1').trim().toUpperCase();
+      connectRoom(code);
+    };
+
+    const keys = { f: false, b: false, l: false, r: false };
+    const bindHold = (id, k) => {
+      const el = document.getElementById(id);
+      el.onpointerdown = () => keys[k] = true;
+      el.onpointerup = el.onpointerleave = () => keys[k] = false;
+    };
+    bindHold('fwd', 'f'); bindHold('back', 'b'); bindHold('left', 'l'); bindHold('right', 'r');
+
+    document.getElementById('enterBtn').onclick = () => {
+      if (state.inVehicle) {
+        player.position.set(state.inVehicle.mesh.position.x + 2.5, 1.0, state.inVehicle.mesh.position.z);
+        player.visible = true; state.inVehicle = null; setMsg('ከተሽከርካሪ ወርደዋል።');
+      } else {
+        const near = vehicles.find(v => v.mesh.position.distanceTo(player.position) < 6.5);
+        if (!near) return setMsg('በቅርብ ተሽከርካሪ የለም።');
+        if (near.driver) { near.driver = false; near.moving = false; state.police = Math.min(3, state.police + 1); setMsg('ሹፌሩን አውርደው መኪናውን ይዘው ሄዱ!'); }
+        else setMsg(`${near.type} ውስጥ ገብተዋል።`);
+        state.inVehicle = near; player.visible = false;
+      }
+      updateHud();
+    };
+
+    document.getElementById('punchBtn').onclick = () => {
+      const hit = npcs.find(n => n.alive && n.mesh.position.distanceTo(player.position) < 5);
+      if (!hit) return setMsg('በቅርብ ሰው የለም።');
+      hit.hp -= 30; state.police = Math.min(3, state.police + 1);
+      if (hit.hp <= 0) { hit.alive = false; hit.mesh.visible = false; state.money += 60; setMsg('አሸነፉ! +60 ብር'); }
+      else { state.hp = Math.max(0, state.hp - 10); setMsg('ድብድብ ተካሂዷል!'); }
+      if (state.hp <= 0) document.getElementById('gameover').style.display = 'flex';
+      updateHud();
+    };
+
+    document.getElementById('shootBtn').onclick = () => {
+      if (state.ammo <= 0) return setMsg('ጥይት አልቋል!');
+      state.ammo -= 1;
+      spark.position.set(player.position.x, player.position.y + 0.5, player.position.z - 2);
+      spark.visible = true; setTimeout(() => spark.visible = false, 90);
+      const t = npcs.find(n => n.alive && n.mesh.position.distanceTo(player.position) < 28);
+      if (t) { t.hp -= 40; state.police = Math.min(3, state.police + 1); if (t.hp <= 0) { t.alive = false; t.mesh.visible = false; state.money += 100; } }
+      updateHud();
+    };
+
+    document.getElementById('lootBtn').onclick = () => {
+      if (player.position.z < -105) { state.ammo += 20; state.money += 150; state.police = Math.min(3, state.police + 1); setMsg('ከጦር ካምፕ ጥይትና ገንዘብ ወሰዱ!'); }
+      else { state.money += 40; setMsg('+40 ብር'); }
+      updateHud();
+    };
+
+    document.getElementById('goodBtn').onclick = () => { state.rep += 8; state.police = Math.max(0, state.police - 1); setMsg('ሰው ረድተዋል!'); updateHud(); };
+    document.getElementById('shopBtn').onclick = () => { updateHud(); document.getElementById('shopModal').style.display = 'flex'; };
+    document.getElementById('closeShop').onclick = () => document.getElementById('shopModal').style.display = 'none';
+    document.getElementById('buyAmmo').onclick = () => { if (state.money >= 100) { state.money -= 100; state.ammo += 15; updateHud(); } };
+    document.getElementById('buyHeal').onclick = () => { if (state.money >= 120) { state.money -= 120; state.hp = Math.min(100, state.hp + 50); updateHud(); } };
+    document.getElementById('buyGift').onclick = () => { if (state.money >= 80) { state.money -= 80; state.rep += 15; state.police = 0; updateHud(); } };
+    document.getElementById('timeBtn').onclick = () => {
+      state.isNight = !state.isNight;
+      scene.background.setHex(state.isNight ? 0x0b132b : 0x87ceeb);
+      scene.fog.color.setHex(state.isNight ? 0x0b132b : 0x87ceeb);
+      sun.intensity = state.isNight ? 0.28 : 1.3; updateHud();
+    };
+    document.getElementById('rainBtn').onclick = () => { state.isRaining = !state.isRaining; rain.visible = state.isRaining; };
+    document.getElementById('gfxBtn').onclick = () => { state.gfxIdx = (state.gfxIdx + 1) % gfxModes.length; applyGfx(); };
+    document.getElementById('revive').onclick = () => {
+      state.hp = 100; state.police = 0; state.inVehicle = null; player.visible = true;
+      player.position.set(-24, 1.0, 24); document.getElementById('gameover').style.display = 'none'; updateHud();
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    let lastSync = 0;
+    function loop(now) {
+      requestAnimationFrame(loop);
+      vehicles.forEach(v => {
+        if (v.moving && v !== state.inVehicle) {
+          v.mesh.position.z += 0.22 * v.dir;
+          if (v.mesh.position.z > 40 || v.mesh.position.z < -30) v.dir *= -1;
+        }
+      });
+
+      const active = state.inVehicle ? state.inVehicle.mesh : player;
+      const speed = state.inVehicle ? state.inVehicle.speed : (isSwimming() ? 0.22 : 0.3);
+      if (keys.l) active.rotation.y += 0.045;
+      if (keys.r) active.rotation.y -= 0.045;
+      if (keys.f) { active.position.x -= Math.sin(active.rotation.y) * speed; active.position.z -= Math.cos(active.rotation.y) * speed; }
+      if (keys.b) { active.position.x += Math.sin(active.rotation.y) * speed * 0.65; active.position.z += Math.cos(active.rotation.y) * speed * 0.65; }
+
+      if (state.inVehicle) {
+        player.position.copy(active.position);
+        if (state.inVehicle.type === 'ሄሊኮፕተር') active.position.y = 5.5;
+        else if (state.inVehicle.type !== 'ጀልባ' && active.position.z < -48 && active.position.z > -104) {
+          state.inVehicle = null; player.visible = true; player.position.y = 0.5;
+          setMsg('መኪናው ውሃ ውስጥ ገባ! በመዋኘት ላይ ነዎት።'); updateHud();
+        }
+      } else {
+        player.position.y = isSwimming() ? 0.35 : 1.0;
+      }
+
+      if (state.isRaining) {
+        const pos = rain.geometry.attributes.position.array;
+        for (let i = 1; i < pos.length; i += 3) { pos[i] -= 0.7; if (pos[i] < 0) pos[i] = 45; }
+        rain.geometry.attributes.position.needsUpdate = true;
+      }
+
+      if (channel && now - lastSync > 120) {
+        lastSync = now;
+        channel.postMessage({ id: playerId, x: player.position.x, y: player.position.y, z: player.position.z, rot: player.rotation.y });
+      }
+      let activePeers = 0;
+      peers.forEach((p, id) => {
+        if (now - p.lastSeen > 5000) { scene.remove(p.mesh); peers.delete(id); }
+        else activePeers++;
+      });
+      document.getElementById('peerCount').textContent = `ጓደኞች: ${activePeers}`;
+
+      camera.position.set(active.position.x + 11, active.position.y + 11, active.position.z + 16);
+      camera.lookAt(active.position);
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
